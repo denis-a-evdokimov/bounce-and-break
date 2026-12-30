@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Brick breaker</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="style.css">
+  <script type="module" src="src/main.js"></script>
+</head>
+<body>
+  <header>
+    <h1>Brick breaker</h1>
+    <p>Lives: <strong id="lives">3</strong> · Points: <strong id="points">0</strong></p>
+    <p id="state" role="status">Ready: serve to start</p>
+  </header>
+  <main>
+    <canvas id="board" role="img" aria-label="Game board with bricks, ball and paddle"></canvas>
+  </main>
+  <nav aria-label="Game controls">
+    <button type="button" id="left" class="move">◀ Left</button>
+    <button type="button" id="right" class="move">Right ▶</button>
+    <button type="button" id="serve">Serve</button>
+    <button type="button" id="pause">Pause</button>
+    <button type="button" id="restart">Restart</button>
+  </nav>
+  <footer>
+    <p><strong>Keyboard:</strong> Left and Right arrows move. Space serves. P pauses or resumes. R restarts.</p>
+    <p><strong>Touch:</strong> Hold Left or Right to move. Tap Serve, Pause, Resume or Restart.</p>
+  </footer>
+</body>
+</html>
