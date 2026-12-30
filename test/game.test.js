@@ -153,7 +153,8 @@ test('the paddle stops in the same update as the round ends', () => {
   const game = playing({ x: 120, y: 123, vx: 0, vy: -200 }, [brick]);
   update(game, 0.05, right);
   assert.equal(game.status, 'won');
-  assert.ok(game.paddleX - BOARD.width / 2 < 2);
+  // One sub-step of movement is 3.2 units.
+  assert.ok(game.paddleX - BOARD.width / 2 < 4);
 });
 
 test('Restart restores the first state from each state', () => {
