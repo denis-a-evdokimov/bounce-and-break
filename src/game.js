@@ -68,9 +68,9 @@ export function update(game, seconds, input) {
   const step = seconds / steps;
   for (let i = 0; i < steps; i++) {
     movePaddle(game, direction * PADDLE.speed * step);
-    if (game.status === 'playing') moveBall(game, step);
-    else if (game.status === 'ready') restBall(game);
-    else return;
+    if (game.status === 'ready') restBall(game);
+    else moveBall(game, step);
+    if (game.status === 'won' || game.status === 'lost') return;
   }
 }
 

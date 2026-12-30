@@ -149,6 +149,13 @@ test('after Won or Lost, Serve, movement and Pause do nothing', () => {
   }
 });
 
+test('the paddle stops in the same update as the round ends', () => {
+  const game = playing({ x: 120, y: 123, vx: 0, vy: -200 }, [brick]);
+  update(game, 0.05, right);
+  assert.equal(game.status, 'won');
+  assert.ok(game.paddleX - BOARD.width / 2 < 2);
+});
+
 test('Restart restores the first state from each state', () => {
   const paused = playing({ x: 50, y: 50 });
   paused.points = 3;

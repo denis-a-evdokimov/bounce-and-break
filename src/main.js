@@ -76,8 +76,6 @@ const KEY_ACTIONS = { Space: 'serve', KeyP: 'pause', KeyR: 'restart' };
 
 window.addEventListener('keydown', (event) => {
   if (event.ctrlKey || event.metaKey || event.altKey) return;
-  // Space on a button with keyboard focus presses that button.
-  if (event.code === 'Space' && event.target instanceof HTMLButtonElement) return;
   const side = KEY_SIDES[event.code];
   const action = KEY_ACTIONS[event.code];
   if (!side && !action) return;
@@ -87,6 +85,8 @@ window.addEventListener('keydown', (event) => {
 });
 
 window.addEventListener('keyup', (event) => {
+  // Space only serves. Some browsers press a focused button on keyup; Enter still presses it.
+  if (event.code === 'Space') event.preventDefault();
   const side = KEY_SIDES[event.code];
   if (side) keys[side] = false;
 });
