@@ -10,7 +10,10 @@
 </head>
 <body>
   <header>
-    <h1>Brick breaker</h1>
+    <div class="title">
+      <h1>Brick breaker</h1>
+      <button type="button" id="note-button">Hide a message</button>
+    </div>
     <p>Lives: <strong id="lives">3</strong> · Points: <strong id="points">0</strong></p>
     <p id="state" role="status">Ready: serve to start</p>
   </header>
@@ -28,5 +31,45 @@
     <p><strong>Keyboard:</strong> Left and Right arrows move. Space serves. P pauses or resumes. R restarts.</p>
     <p><strong>Touch:</strong> Hold Left or Right to move. Tap Serve, Pause, Resume or Restart.</p>
   </footer>
+
+  <dialog id="teaser" aria-labelledby="teaser-title" aria-describedby="teaser-text">
+    <span class="seal" aria-hidden="true">✶</span>
+    <h2 id="teaser-title">Someone hid a note in this wall</h2>
+    <p id="teaser-text">Break the bricks to open it. The last one takes two hits. Tap Play, then Serve.</p>
+    <button type="button" id="play" class="primary" autofocus>Play</button>
+    <button type="button" id="teaser-read" class="quiet">Just read it</button>
+  </dialog>
+
+  <dialog id="lost" aria-labelledby="lost-title" aria-describedby="lost-text">
+    <h2 id="lost-title">No lives left</h2>
+    <p id="lost-text">The note is still sealed.</p>
+    <button type="button" id="again" class="primary" autofocus>Try again</button>
+    <button type="button" id="lost-read" class="quiet">Just read it</button>
+  </dialog>
+
+  <dialog id="reveal" aria-labelledby="reveal-title" aria-describedby="note-text">
+    <h2 id="reveal-title">A note from the wall</h2>
+    <p id="note-text" translate="no"></p>
+    <button type="button" id="reply" class="primary" autofocus>Send one back</button>
+    <button type="button" class="quiet close">Close</button>
+  </dialog>
+
+  <dialog id="compose" aria-labelledby="compose-title">
+    <h2 id="compose-title">Hide a message</h2>
+    <form id="compose-form" novalidate>
+      <label for="draft">Your note</label>
+      <textarea id="draft" rows="2" autocomplete="off" spellcheck="false" enterkeyhint="done" translate="no"
+        aria-describedby="draft-help draft-error" autofocus></textarea>
+      <p id="draft-help"><span id="count">0</span> of 48 characters. Anyone with the link can read your note.</p>
+      <p id="draft-error" role="alert"></p>
+      <button type="submit" class="primary">Copy link</button>
+      <p id="copy-status" role="status"></p>
+      <div id="fallback" hidden>
+        <p id="fallback-help">The link could not be copied for you. Select it all, then copy it: press and hold on a phone, or press Ctrl+C or ⌘C.</p>
+        <textarea id="link" rows="3" readonly aria-label="Link with your note" aria-describedby="fallback-help"></textarea>
+      </div>
+    </form>
+    <button type="button" class="quiet close">Close</button>
+  </dialog>
 </body>
 </html>
