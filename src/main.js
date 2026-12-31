@@ -22,6 +22,8 @@ let note = null;
 let shownStatus = game.status;
 // Changes when a copy result is no longer wanted.
 let copyAttempt = 0;
+// Settles when the last clipboard write ends.
+let lastWrite = null;
 const keys = { left: false, right: false };
 const touches = { left: false, right: false };
 
@@ -141,7 +143,14 @@ async function copyLink() {
   url.hash = noteToFragment(checked.note);
   const attempt = copyAttempt;
   try {
-    await navigator.clipboard.writeText(url.href);
+    // One write at a time, so an older link cannot land on the clipboard after a newer one.
+    const send = () => navigator.clipboard.writeText(url.href);
+    const write = lastWrite ? lastWrite.then(send) : send();
+    const settled = write.catch(() => {}).then(() => {
+      if (lastWrite === settled) lastWrite = null;
+    });
+    lastWrite = settled;
+    await write;
     if (attempt === copyAttempt) copyStatus.textContent = 'Link copied. Send it to a friend.';
   } catch {
     if (attempt !== copyAttempt) return;
@@ -194,7 +203,7 @@ draft.addEventListener('input', () => {
 draft.addEventListener('keydown', (event) => {
   if (event.key !== 'Enter' || event.isComposing) return;
   event.preventDefault();
-  copyLink();
+  if (!event.repeat) copyLink();
 });
 document.getElementById('compose-form').addEventListener('submit', (event) => {
   event.preventDefault();
@@ -222,6 +231,13 @@ for (const button of document.querySelectorAll('nav button, #note-button')) {
 
 const KEY_SIDES = { ArrowLeft: 'left', ArrowRight: 'right' };
 const KEY_ACTIONS = { Space: 'serve', KeyP: 'pause', KeyR: 'restart' };
+
+// A held key must not press the button that gets focus when a card closes, for example Serve.
+window.addEventListener('keydown', (event) => {
+  if (event.repeat && (event.key === 'Enter' || event.code === 'Space') && event.target.closest?.('button')) {
+    event.preventDefault();
+  }
+}, true);
 
 window.addEventListener('keydown', (event) => {
   if (event.ctrlKey || event.metaKey || event.altKey) return;
