@@ -33,7 +33,7 @@ stateDiagram-v2
   ready --> playing: serve
   playing --> ready: miss, lives remain
   playing --> lost: miss, last life
-  playing --> won: second hit on last brick
+  playing --> won: no bricks remain
   ready --> paused: pause
   playing --> paused: pause
   paused --> ready: resume

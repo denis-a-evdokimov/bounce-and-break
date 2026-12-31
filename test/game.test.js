@@ -149,6 +149,20 @@ test('one contact that lasts several steps is one hit', () => {
   assert.deepEqual([game.status, game.bricks, game.points], ['playing', [brick], 0]);
 });
 
+test('a grazing first hit on the last brick still bounces the ball', () => {
+  // Below the left corner: the ball already moves down, and only its x movement approaches the brick.
+  const game = playing({ x: 97, y: 120, vx: 250, vy: 100 }, [brick]);
+  update(game, 0, none);
+  assert.deepEqual([game.ball.vx, game.ball.vy, game.lastBrickMarked], [-250, 100, true]);
+});
+
+test('the last two bricks both break when the ball touches them together', () => {
+  const second = { ...brick, x: brick.x + brick.width + 4 };
+  const game = playing({ x: 142, y: 120, vx: 0, vy: -200 }, [brick, second]);
+  update(game, 0, none);
+  assert.deepEqual([game.status, game.bricks, game.points], ['won', [], 2]);
+});
+
 test('a miss and Pause keep the mark on the last brick', () => {
   const game = finalHit({ x: 20, y: BOARD.height - 1, vx: 0, vy: 100 });
   run(game, 0.2);

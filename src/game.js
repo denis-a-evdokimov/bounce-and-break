@@ -141,11 +141,17 @@ function breakBricks(game) {
     const contact = touch(ball, brick);
     if (!contact) return true;
     const { dx, dy } = contact;
+    const { vx, vy } = ball;
     if (dx !== 0 && Math.abs(dx) >= Math.abs(dy)) ball.vx = Math.sign(dx) * Math.abs(ball.vx);
     if (Math.abs(dy) >= Math.abs(dx)) ball.vy = dy === 0 ? -ball.vy : Math.sign(dy) * Math.abs(ball.vy);
     // game.bricks is still the list from before this step.
     if (game.bricks.length === 1) {
       game.lastBrickContact = true;
+      // A grazing hit can leave the direction as it was. The brick stays, so the ball must still bounce.
+      if (!wasInContact && ball.vx === vx && ball.vy === vy) {
+        if (dx * vx < 0) ball.vx = -vx;
+        if (dy * vy < 0) ball.vy = -vy;
+      }
       // The ball can touch the brick for more than one step. Only a new contact is a hit.
       if (wasInContact || !game.lastBrickMarked) {
         game.lastBrickMarked = true;
