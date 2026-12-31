@@ -17,6 +17,8 @@ body {
 }
 
 header { grid-area: info; text-align: center; }
+.title { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 8px; }
+#note-button { min-height: 44px; padding: 0 12px; border-color: #ffd98a; color: #ffd98a; }
 h1 { font-size: 1.25rem; }
 #state { font-weight: bold; }
 
@@ -62,6 +64,91 @@ footer {
   grid-area: help;
   font-size: 0.875rem;
   line-height: 1.35;
+}
+
+/* The next step in a round: a thicker light border, so it shows without color. */
+#serve.next { border: 4px solid #ffd98a; }
+
+/* Cards are cream paper over the dimmed wall. */
+dialog {
+  margin: auto;
+  width: min(22rem, calc(100vw - 16px));
+  max-height: calc(100dvh - 16px);
+  overflow: auto;
+  padding: 20px;
+  border: 0;
+  border-radius: 4px;
+  background: #fff6dc;
+  color: #2b2118;
+  box-shadow: 0 16px 40px rgb(0 0 0 / 0.6);
+  text-align: center;
+  line-height: 1.35;
+}
+
+dialog[open], form { display: flex; flex-direction: column; gap: 12px; }
+dialog[open] > * { flex-shrink: 0; }
+dialog::backdrop { background: rgb(8 10 12 / 0.7); }
+h2 { font-size: 1.375rem; line-height: 1.2; text-wrap: balance; }
+
+/* The keyboard of a phone covers the lower half, so this card stays at the top. */
+#compose { margin-top: 8px; }
+
+dialog button { min-height: 48px; border-color: #2b2118; background: #fff6dc; color: #2b2118; touch-action: manipulation; }
+dialog button:active { background: #f0e2b8; }
+dialog button:focus-visible, textarea:focus-visible { outline: 3px solid #1d4ed8; outline-offset: 2px; }
+dialog .primary { background: #2b2118; color: #fff6dc; }
+dialog .primary:active { background: #4a3b2d; }
+dialog .quiet { border-color: transparent; font-weight: normal; text-decoration: underline; }
+
+.seal {
+  align-self: center;
+  display: grid;
+  place-items: center;
+  width: 64px;
+  height: 64px;
+  border-radius: 50%;
+  border: 4px double #fff6dc;
+  outline: 4px solid #9b2c20;
+  background: #9b2c20;
+  color: #fff6dc;
+  font-size: 1.75rem;
+  margin: 4px 0;
+}
+
+#note-text {
+  padding: 20px 8px;
+  border-block: 1px dashed #8a7650;
+  font: 1.75rem/1.3 Georgia, "Times New Roman", serif;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+label { font-weight: bold; text-align: left; }
+
+textarea {
+  width: 100%;
+  padding: 8px;
+  border: 2px solid #6b5a3a;
+  border-radius: 4px;
+  background: #fff;
+  color: #2b2118;
+  font: 1.125rem/1.35 system-ui, sans-serif;
+  resize: none;
+}
+
+#link { font-size: 1rem; word-break: break-all; }
+#draft-help { font-size: 0.875rem; }
+#draft-error { color: #8c1d18; font-weight: bold; }
+#draft-error:empty, #copy-status:empty { position: absolute; }
+#copy-status { font-weight: bold; }
+#fallback p { margin-bottom: 8px; font-size: 0.875rem; }
+
+/* The one paper motion: the note unfolds. */
+@media (prefers-reduced-motion: no-preference) {
+  #reveal[open] { animation: unfold 0.45s cubic-bezier(0.16, 1, 0.3, 1); }
+  @keyframes unfold {
+    from { transform: perspective(800px) rotateX(-70deg) scale(0.9); opacity: 0.2; }
+  }
 }
 
 @media (orientation: landscape) {

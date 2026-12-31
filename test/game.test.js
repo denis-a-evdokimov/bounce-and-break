@@ -50,6 +50,16 @@ test('a new game is ready with the full board and the ball waits for Serve', () 
   assert.equal(game.status, 'ready');
 });
 
+test('a one-row game has 8 bricks, and Restart keeps that size', () => {
+  const game = createGame(1);
+  assert.equal(game.bricks.length, 8);
+  serve(game);
+  game.bricks = [];
+  restart(game);
+  assert.deepEqual(game, createGame(1));
+  assert.equal(createGame().bricks.length, 40);
+});
+
 test('in Ready the paddle stops at both sides and carries the ball', () => {
   const game = createGame();
   run(game, 2, left);

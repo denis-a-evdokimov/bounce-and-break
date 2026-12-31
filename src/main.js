@@ -1,5 +1,6 @@
 // Input and drawing. The rules are in game.js.
-import { BALL, BOARD, PADDLE, createGame, pause, restart, resume, serve, update } from './game.js';
+import { BALL, BOARD, PADDLE, ROWS, createGame, pause, restart, resume, serve, update } from './game.js';
+import { checkNote, noteFromFragment, noteToFragment, trimNote } from './message.js';
 
 const STATE_TEXT = {
   ready: 'Ready: serve to start',
@@ -9,7 +10,18 @@ const STATE_TEXT = {
   lost: 'No lives left',
 };
 
+const NOTE_ERRORS = {
+  empty: 'Write a note first.',
+  'too-long': 'Too long. Use 48 characters or fewer.',
+  characters: 'Use one line of letters, numbers, punctuation or simple emoji. Some joined emoji do not work.',
+};
+
 const game = createGame();
+// The note of the opened link. It stays in page memory and reaches the page text only on reveal.
+let note = null;
+let shownStatus = game.status;
+// Changes when a copy result is no longer wanted.
+let copyAttempt = 0;
 const keys = { left: false, right: false };
 const touches = { left: false, right: false };
 
@@ -19,6 +31,22 @@ const stateText = document.getElementById('state');
 const livesText = document.getElementById('lives');
 const pointsText = document.getElementById('points');
 const pauseButton = document.getElementById('pause');
+const serveButton = document.getElementById('serve');
+const restartButton = document.getElementById('restart');
+const noteButton = document.getElementById('note-button');
+const teaserCard = document.getElementById('teaser');
+const lostCard = document.getElementById('lost');
+const revealCard = document.getElementById('reveal');
+const composeCard = document.getElementById('compose');
+const cards = [teaserCard, lostCard, revealCard, composeCard];
+const noteText = document.getElementById('note-text');
+const draft = document.getElementById('draft');
+const countText = document.getElementById('count');
+const draftError = document.getElementById('draft-error');
+const copyStatus = document.getElementById('copy-status');
+const fallback = document.getElementById('fallback');
+const linkBox = document.getElementById('link');
+const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
 
 const SCALE = 2;
 canvas.width = BOARD.width * SCALE;
@@ -65,7 +93,128 @@ for (const side of ['left', 'right']) {
   }
 }
 
-for (const button of document.querySelectorAll('button')) {
+function openCard(card) {
+  releaseInput();
+  for (const other of cards) if (other.open) other.close();
+  card.showModal();
+}
+
+function showNote() {
+  // A round that has not started cannot move, so it needs no Resume after reading.
+  if (game.status === 'playing') pauseGame();
+  noteText.textContent = note;
+  openCard(revealCard);
+  show();
+}
+
+function clearCopyResult() {
+  copyAttempt++;
+  draftError.textContent = copyStatus.textContent = linkBox.value = '';
+  draft.removeAttribute('aria-invalid');
+  fallback.hidden = true;
+}
+
+function showCount() {
+  countText.textContent = String([...trimNote(draft.value)].length);
+}
+
+function openCompose() {
+  pauseGame();
+  clearCopyResult();
+  showCount();
+  openCard(composeCard);
+  show();
+}
+
+async function copyLink() {
+  clearCopyResult();
+  const checked = checkNote(draft.value);
+  if (checked.error) {
+    draftError.textContent = NOTE_ERRORS[checked.error];
+    draft.setAttribute('aria-invalid', 'true');
+    draft.focus();
+    return;
+  }
+  // The same page, without the current query or fragment. The address bar does not change.
+  const url = new URL(location.href);
+  url.search = '';
+  url.hash = noteToFragment(checked.note);
+  const attempt = copyAttempt;
+  try {
+    await navigator.clipboard.writeText(url.href);
+    if (attempt === copyAttempt) copyStatus.textContent = 'Link copied. Send it to a friend.';
+  } catch {
+    if (attempt !== copyAttempt) return;
+    fallback.hidden = false;
+    linkBox.value = url.href;
+    linkBox.focus();
+    linkBox.select();
+  }
+}
+
+// A first visit and a change of the fragment in the same tab are the same: nothing from before stays.
+function enter() {
+  note = noteFromFragment(location.hash);
+  noteText.textContent = draft.value = '';
+  clearCopyResult();
+  for (const card of cards) if (card.open) card.close();
+  Object.assign(game, createGame(note === null ? ROWS : 1));
+  releaseInput();
+  shownStatus = game.status;
+  noteButton.textContent = note === null ? 'Hide a message' : 'Just read it';
+  if (note !== null) openCard(teaserCard);
+  show();
+}
+
+noteButton.addEventListener('click', () => (note === null ? openCompose() : showNote()));
+document.getElementById('play').addEventListener('click', () => {
+  // A tab switch behind the first card must not ask for Resume before the round starts.
+  if (game.resumeTo === 'ready') resume(game);
+  teaserCard.close();
+  show();
+});
+document.getElementById('teaser-read').addEventListener('click', showNote);
+document.getElementById('lost-read').addEventListener('click', showNote);
+document.getElementById('again').addEventListener('click', () => {
+  act('restart');
+  lostCard.close();
+});
+document.getElementById('reply').addEventListener('click', () => {
+  draft.value = '';
+  openCompose();
+});
+for (const button of document.querySelectorAll('.close')) {
+  button.addEventListener('click', () => button.closest('dialog').close());
+}
+
+draft.addEventListener('input', () => {
+  clearCopyResult();
+  showCount();
+});
+draft.addEventListener('keydown', (event) => {
+  if (event.key !== 'Enter' || event.isComposing) return;
+  event.preventDefault();
+  copyLink();
+});
+document.getElementById('compose-form').addEventListener('submit', (event) => {
+  event.preventDefault();
+  copyLink();
+});
+linkBox.addEventListener('focus', () => linkBox.select());
+
+for (const card of cards) {
+  card.addEventListener('close', () => {
+    // The close event comes late, so another card, or this one again, can be open.
+    if (!revealCard.open) noteText.textContent = '';
+    if (!composeCard.open) copyAttempt++;
+    if (cards.some((other) => other.open)) return;
+    if (card === teaserCard) serveButton.focus();
+    else if (card === lostCard) (game.status === 'lost' ? restartButton : serveButton).focus();
+    else noteButton.focus();
+  });
+}
+
+for (const button of document.querySelectorAll('nav button, #note-button')) {
   // A clicked button must not keep focus, or Space would press it again.
   button.addEventListener('mousedown', (event) => event.preventDefault());
   button.addEventListener('contextmenu', (event) => event.preventDefault());
@@ -76,6 +225,8 @@ const KEY_ACTIONS = { Space: 'serve', KeyP: 'pause', KeyR: 'restart' };
 
 window.addEventListener('keydown', (event) => {
   if (event.ctrlKey || event.metaKey || event.altKey) return;
+  // In a card, keys type text or press its buttons.
+  if (cards.some((card) => card.open)) return;
   const side = KEY_SIDES[event.code];
   const action = KEY_ACTIONS[event.code];
   if (!side && !action) return;
@@ -86,7 +237,7 @@ window.addEventListener('keydown', (event) => {
 
 window.addEventListener('keyup', (event) => {
   // Space only serves. Some browsers press a focused button on keyup; Enter still presses it.
-  if (event.code === 'Space') event.preventDefault();
+  if (event.code === 'Space' && !cards.some((card) => card.open)) event.preventDefault();
   const side = KEY_SIDES[event.code];
   if (side) keys[side] = false;
 });
@@ -102,12 +253,27 @@ function setText(element, text) {
   if (element.textContent !== text) element.textContent = text;
 }
 
+function stateLine() {
+  const keeper = game.bricks.length === 1;
+  if (keeper && game.status === 'playing') return game.lastBrickMarked ? 'One more hit!' : 'The last brick woke up!';
+  if (keeper && game.status === 'ready') {
+    return game.lastBrickMarked ? 'Ready: serve. One more hit!' : 'Ready: serve. The last brick is awake';
+  }
+  return STATE_TEXT[game.status];
+}
+
 function show() {
-  setText(stateText, STATE_TEXT[game.status]);
+  setText(stateText, stateLine());
+  serveButton.classList.toggle('next', game.status === 'ready');
   setText(livesText, String(game.lives));
   setText(pointsText, String(game.points));
   setText(pauseButton, game.status === 'paused' ? 'Resume' : 'Pause');
   draw();
+  if (game.status === shownStatus) return;
+  shownStatus = game.status;
+  if (note === null) return;
+  if (game.status === 'won') showNote();
+  else if (game.status === 'lost') openCard(lostCard);
 }
 
 function draw() {
@@ -125,7 +291,8 @@ function draw() {
 
   context.fillStyle = '#ffb347';
   for (const brick of game.bricks) context.fillRect(brick.x, brick.y, brick.width, brick.height);
-  if (game.lastBrickMarked) game.bricks.forEach(drawMark);
+  if (game.bricks.length === 1) (game.lastBrickMarked ? drawMark : drawFace)(game.bricks[0]);
+  else if (game.lastBrickMarked) game.bricks.forEach(drawMark);
   context.fillStyle = '#7fd4ff';
   context.fillRect(game.paddleX - PADDLE.width / 2, PADDLE.y, PADDLE.width, PADDLE.height);
   context.fillStyle = '#fff';
@@ -147,6 +314,37 @@ function drawMark({ x, y, width, height }) {
   context.stroke();
 }
 
+// The face stays inside the brick: the keeper never moves and keeps its hitbox.
+function drawFace({ x, y, width, height }) {
+  const still = reducedMotion.matches;
+  const blink = !still && performance.now() % 2600 < 150;
+  const centerX = x + width / 2;
+  const eyeY = y + height / 2 - 2;
+  context.fillStyle = context.strokeStyle = '#000';
+  context.lineWidth = 1.2;
+  for (const eyeX of [centerX - 7, centerX + 7]) {
+    if (blink) {
+      context.fillRect(eyeX - 4, eyeY, 8, 1.5);
+      continue;
+    }
+    // The eyes follow the ball.
+    const angle = Math.atan2(game.ball.y - eyeY, game.ball.x - eyeX);
+    const reach = still ? 0 : 1.8;
+    context.fillStyle = '#fff';
+    context.beginPath();
+    context.arc(eyeX, eyeY, 4.2, 0, 2 * Math.PI);
+    context.fill();
+    context.stroke();
+    context.fillStyle = '#000';
+    context.beginPath();
+    context.arc(eyeX + reach * Math.cos(angle), eyeY + reach * Math.sin(angle), 2.1, 0, 2 * Math.PI);
+    context.fill();
+  }
+  context.beginPath();
+  context.arc(centerX, y + height - 7, 4, 0.2 * Math.PI, 0.8 * Math.PI);
+  context.stroke();
+}
+
 let previous = null;
 function frame(now) {
   // A long gap between frames must not make the ball jump.
@@ -156,4 +354,6 @@ function frame(now) {
   show();
   requestAnimationFrame(frame);
 }
+window.addEventListener('hashchange', enter);
+enter();
 requestAnimationFrame(frame);

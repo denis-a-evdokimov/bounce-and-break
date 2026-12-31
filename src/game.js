@@ -8,8 +8,9 @@ const SERVE_ANGLE = Math.PI / 6;
 const MAX_BOUNCE_ANGLE = Math.PI / 3;
 const MIN_BOUNCE_ANGLE = Math.PI / 18;
 
-export function createBricks() {
-  const rows = 5;
+export const ROWS = 5;
+
+export function createBricks(rows = ROWS) {
   const columns = 8;
   const margin = 20;
   const gap = 4;
@@ -24,13 +25,14 @@ export function createBricks() {
   return bricks;
 }
 
-export function createGame() {
+export function createGame(rows = ROWS) {
   const game = {
+    rows,
     status: 'ready',
     resumeTo: null,
     paddleX: BOARD.width / 2,
     ball: { x: 0, y: 0, vx: 0, vy: 0 },
-    bricks: createBricks(),
+    bricks: createBricks(rows),
     lastBrickMarked: false,
     lastBrickContact: false,
     lives: LIVES,
@@ -41,7 +43,7 @@ export function createGame() {
 }
 
 export function restart(game) {
-  Object.assign(game, createGame());
+  Object.assign(game, createGame(game.rows));
 }
 
 export function serve(game) {
