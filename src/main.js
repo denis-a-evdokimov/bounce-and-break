@@ -125,12 +125,26 @@ function draw() {
 
   context.fillStyle = '#ffb347';
   for (const brick of game.bricks) context.fillRect(brick.x, brick.y, brick.width, brick.height);
+  if (game.lastBrickMarked) game.bricks.forEach(drawMark);
   context.fillStyle = '#7fd4ff';
   context.fillRect(game.paddleX - PADDLE.width / 2, PADDLE.y, PADDLE.width, PADDLE.height);
   context.fillStyle = '#fff';
   context.beginPath();
   context.arc(game.ball.x, game.ball.y, BALL.radius, 0, 2 * Math.PI);
   context.fill();
+}
+
+// A black X: the shape and the dark-on-light contrast show the first hit without color.
+function drawMark({ x, y, width, height }) {
+  const inset = 2;
+  context.strokeStyle = '#000';
+  context.lineWidth = 3;
+  context.beginPath();
+  context.moveTo(x + inset, y + inset);
+  context.lineTo(x + width - inset, y + height - inset);
+  context.moveTo(x + width - inset, y + inset);
+  context.lineTo(x + inset, y + height - inset);
+  context.stroke();
 }
 
 let previous = null;

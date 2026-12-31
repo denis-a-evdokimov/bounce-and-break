@@ -31,6 +31,8 @@ export function createGame() {
     paddleX: BOARD.width / 2,
     ball: { x: 0, y: 0, vx: 0, vy: 0 },
     bricks: createBricks(),
+    lastBrickMarked: false,
+    lastBrickContact: false,
     lives: LIVES,
     points: 0,
   };
@@ -107,7 +109,7 @@ function moveBall(game, seconds) {
   }
 
   bouncePaddle(game);
-  breakBricks(game);
+  breakBricks(game, seconds);
 
   // The win check comes first, so a win has priority over a miss.
   if (game.bricks.length === 0) {
@@ -131,14 +133,34 @@ function bouncePaddle(game) {
   setDirection(ball, angle);
 }
 
-function breakBricks(game) {
+function breakBricks(game, seconds) {
   const { ball } = game;
+  const wasInContact = game.lastBrickContact;
+  game.lastBrickContact = false;
   game.bricks = game.bricks.filter((brick) => {
     const contact = touch(ball, brick);
     if (!contact) return true;
     const { dx, dy } = contact;
+    const { vx, vy } = ball;
     if (dx !== 0 && Math.abs(dx) >= Math.abs(dy)) ball.vx = Math.sign(dx) * Math.abs(ball.vx);
     if (Math.abs(dy) >= Math.abs(dx)) ball.vy = dy === 0 ? -ball.vy : Math.sign(dy) * Math.abs(ball.vy);
+    // game.bricks is still the list from before this step.
+    if (game.bricks.length === 1) {
+      game.lastBrickContact = true;
+      // A grazing hit can leave the direction as it was. The brick stays, so the ball must still bounce.
+      // The position before this step was out of contact, so it shows which movement made the contact.
+      if (!wasInContact && ball.vx === vx && ball.vy === vy) {
+        const fromX = ball.x - vx * seconds;
+        const fromY = ball.y - vy * seconds;
+        if ((fromX - clamp(fromX, brick.x, brick.x + brick.width)) * vx < 0) ball.vx = -vx;
+        if ((fromY - clamp(fromY, brick.y, brick.y + brick.height)) * vy < 0) ball.vy = -vy;
+      }
+      // The ball can touch the brick for more than one step. Only a new contact is a hit.
+      if (wasInContact || !game.lastBrickMarked) {
+        game.lastBrickMarked = true;
+        return true;
+      }
+    }
     game.points += 1;
     return false;
   });

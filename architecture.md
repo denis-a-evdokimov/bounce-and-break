@@ -33,7 +33,7 @@ stateDiagram-v2
   ready --> playing: serve
   playing --> ready: miss, lives remain
   playing --> lost: miss, last life
-  playing --> won: last brick
+  playing --> won: no bricks remain
   ready --> paused: pause
   playing --> paused: pause
   paused --> ready: resume
@@ -44,7 +44,9 @@ Restart goes from each state to `ready`.
 
 ## Data
 
-The state is in memory only: paddle position, ball, bricks, lives, points and status. The page stores and sends no data.
+The state is in memory only: paddle position, ball, bricks, lives, points, status and the last-brick mark and contact. The page stores and sends no data.
+
+The last remaining brick takes two hits. The first hit sets `lastBrickMarked`. `lastBrickContact` is true while the ball touches that brick, so one contact counts as one hit.
 
 ## Checks and release
 
