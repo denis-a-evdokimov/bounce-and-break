@@ -27,8 +27,15 @@ function lost() {
   return game;
 }
 
+// The last brick already has its first hit, so the next contact removes it.
+function finalHit(ball, bricks = [brick]) {
+  const game = playing(ball, bricks);
+  game.lastBrickMarked = true;
+  return game;
+}
+
 function won() {
-  const game = playing({ x: 120, y: 123, vx: 0, vy: -200 }, [brick]);
+  const game = finalHit({ x: 120, y: 123, vx: 0, vy: -200 });
   update(game, 0.016, none);
   return game;
 }
@@ -113,6 +120,43 @@ test('contact removes a brick, adds one point and bounces the ball', () => {
   assert.equal(game.ball.vy, 200);
 });
 
+test('the last brick bounces and marks on the first hit, and breaks for one point on the second', () => {
+  const hit = { x: 120, y: 123, vx: 0, vy: -200 };
+  const game = playing({ ...hit }, [brick]);
+  update(game, 0.016, none);
+  assert.deepEqual([game.status, game.bricks, game.points, game.lastBrickMarked], ['playing', [brick], 0, true]);
+  assert.equal(game.ball.vy, 200);
+  run(game, 0.1);
+  Object.assign(game.ball, hit);
+  update(game, 0.016, none);
+  assert.deepEqual([game.status, game.bricks, game.points], ['won', [], 1]);
+});
+
+test('one contact that lasts several steps is one hit', () => {
+  const angle = Math.PI / 3;
+  // A corner hit: the ball still touches the brick for some steps after the bounce.
+  const game = playing(
+    { x: 89, y: 124, vx: BALL.speed * Math.sin(angle), vy: -BALL.speed * Math.cos(angle) },
+    [brick],
+  );
+  let stepsInContact = 0;
+  for (let i = 0; i < 10; i++) {
+    update(game, 0.008, none);
+    update(game, 0, none);
+    if (game.lastBrickContact) stepsInContact++;
+  }
+  assert.ok(stepsInContact > 1);
+  assert.deepEqual([game.status, game.bricks, game.points], ['playing', [brick], 0]);
+});
+
+test('a miss and Pause keep the mark on the last brick', () => {
+  const game = finalHit({ x: 20, y: BOARD.height - 1, vx: 0, vy: 100 });
+  run(game, 0.2);
+  pause(game);
+  resume(game);
+  assert.deepEqual([game.status, game.lives, game.lastBrickMarked], ['ready', 2, true]);
+});
+
 test('a miss takes one life only after the ball fully leaves, and keeps progress', () => {
   const game = playing({ x: 20, y: BOARD.height - 1, vx: 0, vy: 100 });
   game.points = 4;
@@ -132,7 +176,7 @@ test('the last miss loses and the last brick wins with its point', () => {
 
 test('a win has priority over a miss in the same update', () => {
   const y = BOARD.height + BALL.radius;
-  const game = playing({ x: 100, y, vx: 0, vy: 100 }, [{ x: 90, y: y - 2, width: 20, height: 10 }]);
+  const game = finalHit({ x: 100, y, vx: 0, vy: 100 }, [{ x: 90, y: y - 2, width: 20, height: 10 }]);
   game.lives = 1;
   update(game, 0.016, none);
   assert.deepEqual([game.status, game.lives, game.points], ['won', 1, 1]);
@@ -150,7 +194,7 @@ test('after Won or Lost, Serve, movement and Pause do nothing', () => {
 });
 
 test('the paddle stops in the same update as the round ends', () => {
-  const game = playing({ x: 120, y: 123, vx: 0, vy: -200 }, [brick]);
+  const game = finalHit({ x: 120, y: 123, vx: 0, vy: -200 });
   update(game, 0.05, right);
   assert.equal(game.status, 'won');
   // One sub-step of movement is 3.2 units.
@@ -161,7 +205,8 @@ test('Restart restores the first state from each state', () => {
   const paused = playing({ x: 50, y: 50 });
   paused.points = 3;
   pause(paused);
-  for (const game of [createGame(), playing({ x: 50, y: 50 }), paused, won(), lost()]) {
+  const marked = finalHit({ x: 50, y: 50 });
+  for (const game of [createGame(), playing({ x: 50, y: 50 }), paused, marked, won(), lost()]) {
     restart(game);
     assert.deepEqual(game, createGame());
   }
