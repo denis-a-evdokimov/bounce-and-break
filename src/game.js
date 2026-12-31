@@ -109,7 +109,7 @@ function moveBall(game, seconds) {
   }
 
   bouncePaddle(game);
-  breakBricks(game);
+  breakBricks(game, seconds);
 
   // The win check comes first, so a win has priority over a miss.
   if (game.bricks.length === 0) {
@@ -133,7 +133,7 @@ function bouncePaddle(game) {
   setDirection(ball, angle);
 }
 
-function breakBricks(game) {
+function breakBricks(game, seconds) {
   const { ball } = game;
   const wasInContact = game.lastBrickContact;
   game.lastBrickContact = false;
@@ -148,9 +148,12 @@ function breakBricks(game) {
     if (game.bricks.length === 1) {
       game.lastBrickContact = true;
       // A grazing hit can leave the direction as it was. The brick stays, so the ball must still bounce.
+      // The position before this step was out of contact, so it shows which movement made the contact.
       if (!wasInContact && ball.vx === vx && ball.vy === vy) {
-        if (dx * vx < 0) ball.vx = -vx;
-        if (dy * vy < 0) ball.vy = -vy;
+        const fromX = ball.x - vx * seconds;
+        const fromY = ball.y - vy * seconds;
+        if ((fromX - clamp(fromX, brick.x, brick.x + brick.width)) * vx < 0) ball.vx = -vx;
+        if ((fromY - clamp(fromY, brick.y, brick.y + brick.height)) * vy < 0) ball.vy = -vy;
       }
       // The ball can touch the brick for more than one step. Only a new contact is a hit.
       if (wasInContact || !game.lastBrickMarked) {
