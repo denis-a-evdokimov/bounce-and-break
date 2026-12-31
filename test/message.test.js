@@ -7,6 +7,15 @@ test('a note of 1 to 48 code points survives the link round trip', () => {
   for (const note of notes) assert.equal(noteFromFragment(noteToFragment(note)), note);
 });
 
+test('a link holds only letters, digits and escapes, so no last character can be cut off', () => {
+  for (const mark of "!'()*.~-_") {
+    const note = `Hi${mark}`;
+    const fragment = noteToFragment(note);
+    assert.match(fragment, /^#m1=(?:[A-Za-z0-9]|%[0-9A-F]{2})+$/, note);
+    assert.equal(noteFromFragment(fragment), note);
+  }
+});
+
 test('ASCII spaces are trimmed and do not count', () => {
   assert.deepEqual(checkNote(`  ${'x'.repeat(48)}  `), { note: 'x'.repeat(48) });
   assert.equal(noteFromFragment('#m1=%20hi%20'), 'hi');

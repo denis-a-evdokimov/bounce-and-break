@@ -39,7 +39,7 @@ Score links, replays, new art or sound systems, and telemetry are out of scope.
 
 ## Note rules and privacy
 
-- The link is `#m1=` followed by one `encodeURIComponent` value of at most 576 characters. Reject all other forms. A bad link is an ordinary link.
+- The link is `#m1=` followed by one `encodeURIComponent` value of at most 576 characters. The site also escapes `! ' ( ) * . ~ - _`, so its links end in a letter or a digit and a chat app cannot cut the last character off. Reject all other forms. A bad link is an ordinary link.
 - The note has 1 to 48 Unicode code points after ASCII spaces are trimmed: letters, marks, numbers, punctuation, symbols, and spaces, with at least one letter, number, punctuation mark, or symbol. Reject line breaks, other whitespace, controls, and format characters. Simple emoji work; some joined emoji do not. The page does not shorten or repair a note.
 - The note is only in page memory and in the link. The site does not put it in a query, request, log, cookie, or web storage. Before the reveal, it is not in the page or the accessibility tree. The page shows it as text, never as markup.
 - The link, the browser history of the friend, and copies that a person makes are not private storage that the site controls. Anyone with the link can read the note.

@@ -4,7 +4,7 @@ export const MAX_NOTE_LENGTH = 48;
 const PREFIX = '#m1=';
 // 48 code points of four UTF-8 bytes each, as "%XX".
 const MAX_COMPONENT_LENGTH = MAX_NOTE_LENGTH * 4 * 3;
-// Exactly the output alphabet of encodeURIComponent, so raw delimiters and extra fields fail.
+// Only the output alphabet of encodeURIComponent, so raw delimiters and extra fields fail.
 const COMPONENT = /^(?:[A-Za-z0-9\-_.!~*'()]|%[0-9A-Fa-f]{2})+$/;
 // Controls, format characters, line breaks, other whitespace and surrogates are not in this list.
 const ALLOWED = /^[\p{L}\p{M}\p{N}\p{P}\p{S} ]*$/u;
@@ -23,9 +23,11 @@ export function checkNote(text) {
   return { note };
 }
 
-// The note must have passed checkNote.
+// The note must have passed checkNote. Chat apps can drop punctuation at the end of a link,
+// so the marks that encodeURIComponent leaves raw are escaped too.
 export function noteToFragment(note) {
-  return PREFIX + encodeURIComponent(note);
+  const escape = (mark) => `%${mark.charCodeAt(0).toString(16).toUpperCase()}`;
+  return PREFIX + encodeURIComponent(note).replace(/[!'()*.~\-_]/g, escape);
 }
 
 // Returns the note, or null for any other fragment.
