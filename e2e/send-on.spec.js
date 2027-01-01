@@ -121,7 +121,8 @@ test('compose, drag and clear, send the brick on, and read it with A and D', asy
   await phone.getByRole('button', { name: 'Send the brick on' }).click();
   await expect(phone.getByRole('dialog', { name: 'Send the brick on' })).toContainText('with a new bandage: 1 bandage.');
   await expect(phone.getByRole('textbox', { name: 'Your note' })).toHaveValue('');
-  expect(await pageText(phone)).not.toContain(first);
+  // The reveal card clears its note on its close event, which comes one task later.
+  await expect.poll(() => pageText(phone)).not.toContain(first);
   const onward = await copyLink(phone, second);
   // A second copy is not a second trip.
   expect(await copyLink(phone, second)).toBe(onward);
