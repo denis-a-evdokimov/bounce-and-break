@@ -230,24 +230,23 @@ async function copyLink() {
   url.hash = giftToFragment(checked.note, gift ? forwardTrips(gift.trips) : 0);
   const attempt = copyAttempt;
   const fragment = location.hash;
+  // False when the draft or card is gone. The fragment and the card can change before their events run.
+  const current = () => attempt === copyAttempt && composeCard.open && location.hash === fragment;
   try {
     // One write at a time, so an older link cannot land on the clipboard after a newer one.
-    // A link that waited in the queue is not written if its draft or card is gone by then.
-    // The fragment and the card can change before their events run, so check them too.
-    const send = () => (attempt === copyAttempt && composeCard.open && location.hash === fragment
-      ? navigator.clipboard.writeText(url.href)
-      : undefined);
+    const send = () => (current() ? navigator.clipboard.writeText(url.href) : undefined);
     const write = lastWrite ? lastWrite.then(send) : send();
     const settled = write.catch(() => {}).then(() => {
       if (lastWrite === settled) lastWrite = null;
     });
     lastWrite = settled;
     await write;
-    if (attempt !== copyAttempt) return;
+    // A skipped write must not report success.
+    if (!current()) return;
     copyStatus.textContent = gift ? 'Off I go! Paste the link to your friend.' : 'Link copied. Send it to a friend.';
     if (gift) composeBrick.classList.add('go');
   } catch {
-    if (attempt !== copyAttempt) return;
+    if (!current()) return;
     fallback.hidden = false;
     linkBox.value = url.href;
     linkBox.focus();

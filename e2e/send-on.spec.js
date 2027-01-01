@@ -184,10 +184,17 @@ test('an abandoned draft is not copied, and auto-repeat does not restore a relea
   // The first write settles after the card or the fragment changed, but before that event ran.
   const abandon = async (change) => {
     await queueTwo();
-    await page.evaluate(`(() => { ${change}; window.writes.at(-1).resolve(); })()`);
+    await page.evaluate(`(() => {
+      window.feedback = [];
+      const status = document.getElementById('copy-status');
+      new MutationObserver(() => status.textContent && window.feedback.push(status.textContent)).observe(status, { childList: true });
+      ${change};
+      window.writes.at(-1).resolve();
+    })()`);
     await page.waitForTimeout(100);
     const count = await page.evaluate(() => window.writes.splice(0).length);
     expect(count).toBe(1);
+    expect(await page.evaluate(() => window.feedback)).toEqual([]);
   };
   await abandon("document.querySelector('dialog[open]').close()");
   await abandon("location.hash = '#m2=0:new'");
