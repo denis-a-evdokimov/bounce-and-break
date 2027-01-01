@@ -20,7 +20,12 @@ function look(page) {
       return xs.length ? (Math.min(...xs) + Math.max(...xs) + 1) / 4 : null;
     };
     // The ball search starts below the bricks, so the white eyes do not count.
-    return { paddle: find(454, 455, [127, 212, 255]), ball: find(70, 480, [255, 255, 255]) };
+    return {
+      paddle: find(454, 455, [127, 212, 255]),
+      ball: find(70, 480, [255, 255, 255]),
+      ready: document.getElementById('state').textContent.startsWith('Ready'),
+      revealed: document.getElementById('reveal').open,
+    };
   });
 }
 
@@ -81,8 +86,10 @@ test('compose, drag and clear, send the brick on, and read it with A and D', asy
 
   const phone = await (await browser.newContext(PHONE)).newPage();
   const checkPrivacy = watch(phone);
-  await phone.clock.install();
+  await phone.clock.install({ time: 0 });
   await phone.goto(link);
+  // Only runFor moves the game from here, so a slow machine plays the same round.
+  await phone.clock.pauseAt(60_000);
   await expect(phone.locator('#seal')).not.toHaveClass(/patched/);
   expect(await pageText(phone)).not.toContain(first);
   await phone.getByRole('button', { name: 'Play' }).tap();
@@ -98,16 +105,16 @@ test('compose, drag and clear, send the brick on, and read it with A and D', asy
 
   await phone.getByRole('button', { name: 'Serve' }).tap();
   await touch.down();
-  const offsets = [-22, 14, -9, 20, -17, 6];
   const reveal = phone.getByRole('dialog', { name: 'A note from the wall' });
-  for (let step = 0; step < 3000 && !(await reveal.isVisible()); step++) {
+  for (let step = 0; step < 5000; step++) {
+    const { paddle, ball, ready, revealed } = await look(phone);
+    if (revealed) break;
     // A miss returns the ball to the paddle.
-    if ((await phone.locator('#state').textContent()).startsWith('Ready')) {
-      await phone.locator('#serve').dispatchEvent('click');
-    }
-    const { paddle, ball } = await look(phone);
+    if (ready) await phone.locator('#serve').dispatchEvent('click');
     if (ball !== null && paddle !== null) {
-      const target = Math.min(324, Math.max(36, ball + offsets[Math.floor(step / 40) % offsets.length]));
+      // The aim changes often and does not repeat soon, so the ball cannot circle past the last brick.
+      const offset = ((Math.floor(step / 37) * 17) % 45) - 22;
+      const target = Math.min(324, Math.max(36, ball + offset));
       await touch.move(target - paddle);
     }
     await phone.clock.runFor(32);
