@@ -155,9 +155,13 @@ function openCard(card) {
   card.showModal();
 }
 
-function bandages(count) {
-  return count === 1 ? '1 bandage' : `${count} bandages`;
-}
+// The brick tells its earlier trips itself. At MAX_TRIPS it does not know the exact number.
+const TRIP_STORIES = [
+  'This is my first trip. No bandages yet.',
+  'I’ve been passed on once.',
+  'I’ve been passed on twice.',
+  `I’ve been passed on ${MAX_TRIPS} times or more.`,
+];
 
 // Shows as many bandage strips on the drawn brick as it has.
 function patch(holder, count) {
@@ -172,9 +176,7 @@ function showNote() {
   noteText.textContent = gift.note;
   const { trips } = gift;
   patch(revealBrick, trips);
-  revealTrips.textContent = trips === 0
-    ? 'No bandages yet. This is my first trip.'
-    : `${bandages(trips)}: ${trips}${trips === MAX_TRIPS ? ' or more' : ''} earlier ${trips === 1 ? 'trip' : 'trips'}.`;
+  revealTrips.textContent = TRIP_STORIES[trips];
   openCard(revealCard);
   show();
 }
@@ -184,6 +186,7 @@ function clearCopyResult() {
   draftError.textContent = copyStatus.textContent = linkBox.value = '';
   draft.removeAttribute('aria-invalid');
   fallback.hidden = true;
+  composeBrick.classList.remove('go');
 }
 
 function showCount() {
@@ -201,9 +204,10 @@ function openCompose() {
     patch(composeBrick, next);
     composeBrick.classList.toggle('fresh', fresh);
     composeBrick.querySelectorAll('.strip').forEach((strip, index) => strip.classList.toggle('new', fresh && index === next - 1));
+    // The first link is trip 1, so the next one is two more than the earlier trips.
     composeTrips.textContent = fresh
-      ? `Ready to travel with a new bandage: ${bandages(next)}.`
-      : `${bandages(next)} already. I’m ready to travel again.`;
+      ? `Pack my bag: this will be trip ${gift.trips + 2}.`
+      : 'Pack my bag: I’m off again. I have no room for more bandages.';
   }
   clearCopyResult();
   showCount();
@@ -234,7 +238,9 @@ async function copyLink() {
     });
     lastWrite = settled;
     await write;
-    if (attempt === copyAttempt) copyStatus.textContent = 'Link copied. Send it to a friend.';
+    if (attempt !== copyAttempt) return;
+    copyStatus.textContent = gift ? 'Off I go! Paste the link to your friend.' : 'Link copied. Send it to a friend.';
+    if (gift) composeBrick.classList.add('go');
   } catch {
     if (attempt !== copyAttempt) return;
     fallback.hidden = false;

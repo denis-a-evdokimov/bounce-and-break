@@ -45,10 +45,10 @@ async function finger(page) {
   };
 }
 
-async function copyLink(page, note) {
+async function copyLink(page, note, status = 'Link copied. Send it to a friend.') {
   await page.getByRole('textbox', { name: 'Your note' }).fill(note);
   await page.getByRole('button', { name: 'Copy link' }).click();
-  await expect(page.locator('#copy-status')).toHaveText('Link copied. Send it to a friend.');
+  await expect(page.locator('#copy-status')).toHaveText(status);
   return page.evaluate(() => navigator.clipboard.readText());
 }
 
@@ -122,17 +122,18 @@ test('compose, drag and clear, send the brick on, and read it with A and D', asy
   await expect(reveal).toBeVisible();
   await expect(phone.locator('#note-text')).toHaveText(first);
   await expect(reveal).toContainText('It’s me, the brick from the wall.');
-  await expect(reveal).toContainText('No bandages yet. This is my first trip.');
+  await expect(reveal).toContainText('This is my first trip. No bandages yet.');
   await expect(phone.locator('#points')).toHaveText('8');
 
   await phone.getByRole('button', { name: 'Send the brick on' }).click();
-  await expect(phone.getByRole('dialog', { name: 'Send the brick on' })).toContainText('with a new bandage: 1 bandage.');
+  await expect(phone.getByRole('dialog', { name: 'Send the brick on' })).toContainText('this will be trip 2.');
   await expect(phone.getByRole('textbox', { name: 'Your note' })).toHaveValue('');
   // The reveal card clears its note on its close event, which comes one task later.
   await expect.poll(() => pageText(phone)).not.toContain(first);
-  const onward = await copyLink(phone, second);
+  const onward = await copyLink(phone, second, 'Off I go! Paste the link to your friend.');
+  await expect(phone.locator('#compose-brick')).toHaveClass(/go/);
   // A second copy is not a second trip.
-  expect(await copyLink(phone, second)).toBe(onward);
+  expect(await copyLink(phone, second, 'Off I go! Paste the link to your friend.')).toBe(onward);
   expect(onward).toContain('#m2=1:');
   await checkPrivacy(first, second);
 
@@ -143,7 +144,7 @@ test('compose, drag and clear, send the brick on, and read it with A and D', asy
   expect(await pageText(friend)).not.toContain(second);
   await friend.getByRole('dialog').getByRole('button', { name: 'Just read it' }).click();
   await expect(friend.locator('#note-text')).toHaveText(second);
-  await expect(friend.getByRole('dialog')).toContainText('1 bandage: 1 earlier trip.');
+  await expect(friend.getByRole('dialog')).toContainText('I’ve been passed on once.');
   await expect(friend.locator('#reveal-brick .strip').filter({ visible: true })).toHaveCount(1);
   expect(await pageText(friend)).not.toContain(first);
   await friend.getByRole('dialog').getByRole('button', { name: 'Close' }).click();
@@ -177,12 +178,13 @@ test('old, capped and bad links, a refused clipboard, and a drag in a paused rou
     await page.getByRole('button', { name: 'Copy link' }).click();
     await expect(page.getByLabel('Link with your note')).toBeVisible();
     await expect(page.locator('#copy-status')).toBeEmpty();
+    await expect(page.locator('#compose-brick')).not.toHaveClass(/go/);
     return page.getByLabel('Link with your note').inputValue();
   };
 
   await page.goto('/#m1=old%20note');
   await page.getByRole('dialog').getByRole('button', { name: 'Just read it' }).click();
-  await expect(page.getByRole('dialog')).toContainText('No bandages yet.');
+  await expect(page.getByRole('dialog')).toContainText('This is my first trip.');
   expect(await forward('onward')).toContain('#m2=1:onward');
 
   // A new fragment in the same tab: the old note, draft and trips are gone.
@@ -190,9 +192,9 @@ test('old, capped and bad links, a refused clipboard, and a drag in a paused rou
   await expect(page.getByRole('dialog', { name: 'Someone hid a note in this wall' })).toBeVisible();
   expect(await pageText(page)).not.toMatch(/old note|onward/);
   await page.getByRole('dialog').getByRole('button', { name: 'Just read it' }).click();
-  await expect(page.getByRole('dialog')).toContainText('3 bandages: 3 or more earlier trips.');
+  await expect(page.getByRole('dialog')).toContainText('I’ve been passed on 3 times or more.');
   expect(await forward('again')).toContain('#m2=3:again');
-  await expect(page.getByRole('dialog')).toContainText('3 bandages already.');
+  await expect(page.getByRole('dialog')).toContainText('I have no room for more bandages.');
 
   await page.evaluate(() => (location.hash = '#m2=4:nope'));
   await expect(page.getByRole('button', { name: 'Hide a message' })).toBeVisible();
