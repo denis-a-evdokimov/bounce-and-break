@@ -33,6 +33,11 @@ canvas {
   width: 100%;
   height: 100%;
   object-fit: contain;
+  /* A finger on the board drags the paddle; it does not scroll or select. */
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
 }
 
 nav {
@@ -115,6 +120,19 @@ dialog .quiet { border-color: transparent; font-weight: normal; text-decoration:
   margin: 4px 0;
 }
 
+/* A strip of cream tape across the seal: this brick has been patched on an earlier trip. */
+.seal.patched { position: relative; }
+.seal.patched::after {
+  content: "";
+  position: absolute;
+  width: 88px;
+  height: 20px;
+  border: 2px solid #2b2118;
+  border-radius: 10px;
+  background: #fff6dc;
+  transform: rotate(-35deg);
+}
+
 #note-text {
   padding: 20px 8px;
   border-block: 1px dashed #8a7650;
@@ -122,6 +140,21 @@ dialog .quiet { border-color: transparent; font-weight: normal; text-decoration:
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
+
+/* The brick looks over the top edge of the note, so its lower part stays hidden behind it. */
+.peek .brick-holder { height: 48px; overflow: hidden; }
+.brick { display: block; width: 136px; height: auto; margin: auto; }
+.brick .body { fill: #ffb347; stroke: #2b2118; stroke-width: 3; }
+.brick .eyes circle { fill: #fff; stroke: #2b2118; stroke-width: 3; }
+.brick .eyes .pupil { fill: #2b2118; stroke: none; }
+.brick .mouth { fill: none; stroke: #2b2118; stroke-width: 3; stroke-linecap: round; }
+.brick .strip rect { fill: #fff6dc; stroke: #2b2118; stroke-width: 2.5; }
+.brick .strip path { stroke: #2b2118; stroke-width: 3; stroke-linecap: round; }
+.speech p:first-child { font-weight: bold; }
+.speech span { display: block; font-weight: normal; }
+.trips { font-size: 0.875rem; margin-top: 4px; }
+#traveller .brick { width: 112px; }
+#traveller[hidden] { display: none; }
 
 label { font-weight: bold; text-align: left; }
 
@@ -149,6 +182,11 @@ textarea {
   @keyframes unfold {
     from { transform: perspective(800px) rotateX(-70deg) scale(0.9); opacity: 0.2; }
   }
+  /* The brick comes up within half a second, and a new bandage sticks on. */
+  #reveal[open] .peek .brick { animation: peek 0.35s 0.12s cubic-bezier(0.16, 1, 0.3, 1) backwards; }
+  @keyframes peek { from { transform: translateY(100%); } }
+  #compose[open] .strip.new { animation: stick 0.4s 0.15s cubic-bezier(0.16, 1, 0.3, 1) backwards; }
+  @keyframes stick { from { opacity: 0; translate: 0 -18px; } }
 }
 
 @media (orientation: landscape) {

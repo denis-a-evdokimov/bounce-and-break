@@ -28,12 +28,27 @@
     <button type="button" id="restart">Restart</button>
   </nav>
   <footer>
-    <p><strong>Keyboard:</strong> Left and Right arrows move. Space serves. P pauses or resumes. R restarts.</p>
-    <p><strong>Touch:</strong> Hold Left or Right to move. Tap Serve, Pause, Resume or Restart.</p>
+    <p><strong>Keyboard:</strong> Left and Right arrows or A and D move. Space serves. P pauses or resumes. R restarts.</p>
+    <p><strong>Touch:</strong> Drag on the board, or hold Left or Right, to move. Tap Serve, Pause, Resume or Restart.</p>
   </footer>
 
+  <!-- The brick from the wall. The page copies it into the reveal and compose cards. -->
+  <template id="brick-template">
+    <svg class="brick" viewBox="0 0 160 64" aria-hidden="true">
+      <rect class="body" x="4" y="4" width="152" height="56" rx="6"/>
+      <g class="eyes">
+        <circle cx="62" cy="27" r="11"/><circle cx="98" cy="27" r="11"/>
+        <circle class="pupil" cx="63" cy="29" r="5"/><circle class="pupil" cx="97" cy="29" r="5"/>
+      </g>
+      <path class="mouth" d="M68 45q12 9 24 0"/>
+      <g class="strip" transform="rotate(-24 28 20)"><rect x="6" y="14" width="44" height="13" rx="6"/><path d="M24 20h1m6 0h1"/></g>
+      <g class="strip" transform="rotate(28 132 43)"><rect x="110" y="37" width="44" height="13" rx="6"/><path d="M128 43h1m6 0h1"/></g>
+      <g class="strip" transform="rotate(20 130 17)"><rect x="108" y="11" width="44" height="13" rx="6"/><path d="M126 17h1m6 0h1"/></g>
+    </svg>
+  </template>
+
   <dialog id="teaser" aria-labelledby="teaser-title" aria-describedby="teaser-text">
-    <span class="seal" aria-hidden="true">✶</span>
+    <span class="seal" id="seal" aria-hidden="true">✶</span>
     <h2 id="teaser-title">Someone hid a note in this wall</h2>
     <p id="teaser-text">Break the bricks to open it. The last one takes two hits. Tap Play, then Serve.</p>
     <button type="button" id="play" class="primary" autofocus>Play</button>
@@ -49,13 +64,24 @@
 
   <dialog id="reveal" aria-labelledby="reveal-title" aria-describedby="note-text">
     <h2 id="reveal-title">A note from the wall</h2>
-    <p id="note-text" translate="no"></p>
-    <button type="button" id="reply" class="primary" autofocus>Send one back</button>
+    <div class="peek">
+      <div class="brick-holder" id="reveal-brick"></div>
+      <p id="note-text" translate="no"></p>
+    </div>
+    <div class="speech">
+      <p>“It’s me, the brick from the wall.” <span>Take me on to your next friend?</span></p>
+      <p id="reveal-trips" class="trips"></p>
+    </div>
+    <button type="button" id="reply" class="primary" autofocus>Send the brick on</button>
     <button type="button" class="quiet close">Close</button>
   </dialog>
 
   <dialog id="compose" aria-labelledby="compose-title">
     <h2 id="compose-title">Hide a message</h2>
+    <div id="traveller" hidden>
+      <div class="brick-holder" id="compose-brick"></div>
+      <p id="compose-trips" class="trips"></p>
+    </div>
     <form id="compose-form" novalidate>
       <label for="draft">Your note</label>
       <textarea id="draft" rows="2" autocomplete="off" spellcheck="false" enterkeyhint="done" translate="no"
