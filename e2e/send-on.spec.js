@@ -170,20 +170,28 @@ test('an abandoned draft is not copied, and auto-repeat does not restore a relea
   const context = await browser.newContext(DESKTOP);
   await context.addInitScript(() => {
     window.writes = [];
-    navigator.clipboard.writeText = (text) => new Promise((resolve, reject) => window.writes.push({ text, reject }));
+    navigator.clipboard.writeText = (text) => new Promise((resolve, reject) => window.writes.push({ text, resolve, reject }));
   });
   const page = await context.newPage();
   await page.goto('/');
-  await page.getByRole('button', { name: 'Hide a message' }).click();
-  for (const note of ['one', 'two']) {
-    await page.getByRole('textbox', { name: 'Your note' }).fill(note);
-    await page.getByRole('button', { name: 'Copy link' }).click();
-  }
-  await page.evaluate(() => (location.hash = '#m2=0:new'));
+  const queueTwo = async () => {
+    await page.getByRole('button', { name: 'Hide a message' }).click();
+    for (const note of ['one', 'two']) {
+      await page.getByRole('textbox', { name: 'Your note' }).fill(note);
+      await page.getByRole('button', { name: 'Copy link' }).click();
+    }
+  };
+  // The first write settles after the card or the fragment changed, but before that event ran.
+  const abandon = async (change) => {
+    await queueTwo();
+    await page.evaluate(`(() => { ${change}; window.writes.at(-1).resolve(); })()`);
+    await page.waitForTimeout(100);
+    const count = await page.evaluate(() => window.writes.splice(0).length);
+    expect(count).toBe(1);
+  };
+  await abandon("document.querySelector('dialog[open]').close()");
+  await abandon("location.hash = '#m2=0:new'");
   await expect(page.getByRole('dialog', { name: 'Someone hid a note in this wall' })).toBeVisible();
-  await page.evaluate(() => window.writes[0].reject(new Error('refused')));
-  await page.waitForTimeout(100);
-  expect(await page.evaluate(() => window.writes.length)).toBe(1);
 
   await page.getByRole('button', { name: 'Play' }).click();
   const paddle = async () => (await look(page)).paddle;

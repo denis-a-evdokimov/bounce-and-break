@@ -229,10 +229,14 @@ async function copyLink() {
   url.search = '';
   url.hash = giftToFragment(checked.note, gift ? forwardTrips(gift.trips) : 0);
   const attempt = copyAttempt;
+  const fragment = location.hash;
   try {
     // One write at a time, so an older link cannot land on the clipboard after a newer one.
     // A link that waited in the queue is not written if its draft or card is gone by then.
-    const send = () => (attempt === copyAttempt ? navigator.clipboard.writeText(url.href) : undefined);
+    // The fragment and the card can change before their events run, so check them too.
+    const send = () => (attempt === copyAttempt && composeCard.open && location.hash === fragment
+      ? navigator.clipboard.writeText(url.href)
+      : undefined);
     const write = lastWrite ? lastWrite.then(send) : send();
     const settled = write.catch(() => {}).then(() => {
       if (lastWrite === settled) lastWrite = null;
