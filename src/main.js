@@ -231,7 +231,8 @@ async function copyLink() {
   const attempt = copyAttempt;
   try {
     // One write at a time, so an older link cannot land on the clipboard after a newer one.
-    const send = () => navigator.clipboard.writeText(url.href);
+    // A link that waited in the queue is not written if its draft or card is gone by then.
+    const send = () => (attempt === copyAttempt ? navigator.clipboard.writeText(url.href) : undefined);
     const write = lastWrite ? lastWrite.then(send) : send();
     const settled = write.catch(() => {}).then(() => {
       if (lastWrite === settled) lastWrite = null;
@@ -338,8 +339,10 @@ window.addEventListener('keydown', (event) => {
   const action = KEY_ACTIONS[event.code];
   if (!side && !action) return;
   event.preventDefault();
+  // Auto-repeat must not bring back a hold that a card, a pause or a restart released.
+  if (event.repeat) return;
   if (side) keys.add(event.code);
-  else if (!event.repeat) act(action);
+  else act(action);
 });
 
 window.addEventListener('keyup', (event) => {

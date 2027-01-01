@@ -166,6 +166,39 @@ test('compose, drag and clear, send the brick on, and read it with A and D', asy
   await checkFriend(second);
 });
 
+test('an abandoned draft is not copied, and auto-repeat does not restore a released hold', async ({ browser }) => {
+  const context = await browser.newContext(DESKTOP);
+  await context.addInitScript(() => {
+    window.writes = [];
+    navigator.clipboard.writeText = (text) => new Promise((resolve, reject) => window.writes.push({ text, reject }));
+  });
+  const page = await context.newPage();
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Hide a message' }).click();
+  for (const note of ['one', 'two']) {
+    await page.getByRole('textbox', { name: 'Your note' }).fill(note);
+    await page.getByRole('button', { name: 'Copy link' }).click();
+  }
+  await page.evaluate(() => (location.hash = '#m2=0:new'));
+  await expect(page.getByRole('dialog', { name: 'Someone hid a note in this wall' })).toBeVisible();
+  await page.evaluate(() => window.writes[0].reject(new Error('refused')));
+  await page.waitForTimeout(100);
+  expect(await page.evaluate(() => window.writes.length)).toBe(1);
+
+  await page.getByRole('button', { name: 'Play' }).click();
+  const paddle = async () => (await look(page)).paddle;
+  await page.keyboard.down('d');
+  await expect.poll(paddle).toBeGreaterThan(200);
+  await page.keyboard.press('r');
+  // A key that is already down sends a repeat.
+  await page.keyboard.down('d');
+  await page.waitForTimeout(200);
+  expect(await paddle()).toBeCloseTo(180, 0);
+  await page.keyboard.up('d');
+  await page.keyboard.down('d');
+  await expect.poll(paddle).toBeGreaterThan(200);
+});
+
 test('old, capped and bad links, a refused clipboard, and a drag in a paused round', async ({ browser }) => {
   const context = await browser.newContext(PHONE);
   await context.addInitScript(() => {
