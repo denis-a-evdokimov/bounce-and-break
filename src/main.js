@@ -1,6 +1,11 @@
 // Input and drawing. The rules are in game.js.
-import { BALL, BOARD, PADDLE, ROWS, createGame, pause, restart, resume, serve, update } from './game.js';
-import { checkNote, noteFromFragment, noteToFragment, trimNote } from './message.js';
+import { BALL, BOARD, PADDLE, ROWS, createGame, dragPaddle, pause, restart, resume, serve, update } from './game.js';
+import { MAX_TRIPS, checkNote, forwardTrips, giftFromFragment, giftToFragment, trimNote } from './message.js';
+
+// Colors are only looks: every brick follows the same rules.
+const ROW_COLORS = ['#ff7f73', '#ffb347', '#ffe066', '#7ed987', '#b9a0ff'];
+// The one row of a gift board.
+const GIFT_COLOR = ROW_COLORS[1];
 
 const STATE_TEXT = {
   ready: 'Ready: serve to start',
@@ -17,14 +22,17 @@ const NOTE_ERRORS = {
 };
 
 const game = createGame();
-// The note of the opened link. It stays in page memory and reaches the page text only on reveal.
-let note = null;
+// The note and trips of the opened link. They stay in page memory; the note reaches the page text only on reveal.
+let gift = null;
+// The finger or mouse button that drags the paddle: { id, x }.
+let drag = null;
 let shownStatus = game.status;
 // Changes when a copy result is no longer wanted.
 let copyAttempt = 0;
 // Settles when the last clipboard write ends.
 let lastWrite = null;
-const keys = { left: false, right: false };
+// The codes of the held movement keys, so one released key does not stop another one.
+const keys = new Set();
 const touches = { left: false, right: false };
 
 const canvas = document.getElementById('board');
@@ -48,6 +56,16 @@ const draftError = document.getElementById('draft-error');
 const copyStatus = document.getElementById('copy-status');
 const fallback = document.getElementById('fallback');
 const linkBox = document.getElementById('link');
+const seal = document.getElementById('seal');
+const composeTitle = document.getElementById('compose-title');
+const traveller = document.getElementById('traveller');
+const revealTrips = document.getElementById('reveal-trips');
+const composeTrips = document.getElementById('compose-trips');
+const [revealBrick, composeBrick] = ['reveal-brick', 'compose-brick'].map((id) => {
+  const holder = document.getElementById(id);
+  holder.append(document.getElementById('brick-template').content.cloneNode(true));
+  return holder;
+});
 const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
 
 const SCALE = 2;
@@ -56,8 +74,44 @@ canvas.height = BOARD.height * SCALE;
 context.scale(SCALE, SCALE);
 
 function releaseInput() {
-  keys.left = keys.right = touches.left = touches.right = false;
+  keys.clear();
+  touches.left = touches.right = false;
+  drag = null;
 }
+
+// Board units for one CSS pixel, and the painted part of the canvas: object-fit leaves bars on two sides.
+function paintedBoard() {
+  const box = canvas.getBoundingClientRect();
+  const scale = Math.min(box.width / BOARD.width, box.height / BOARD.height);
+  const left = box.left + (box.width - BOARD.width * scale) / 2;
+  const top = box.top + (box.height - BOARD.height * scale) / 2;
+  return { scale, left, top, right: left + BOARD.width * scale, bottom: top + BOARD.height * scale };
+}
+
+canvas.addEventListener('pointerdown', (event) => {
+  if (drag || !event.isPrimary || event.button !== 0) return;
+  if (game.status !== 'ready' && game.status !== 'playing') return;
+  const { left, top, right, bottom } = paintedBoard();
+  if (event.clientX < left || event.clientX > right || event.clientY < top || event.clientY > bottom) return;
+  event.preventDefault();
+  canvas.setPointerCapture(event.pointerId);
+  drag = { id: event.pointerId, x: event.clientX };
+});
+
+// The paddle moves as far as the finger, wherever the finger is on the board. It never jumps to the finger.
+canvas.addEventListener('pointermove', (event) => {
+  if (drag?.id !== event.pointerId) return;
+  dragPaddle(game, (event.clientX - drag.x) / paintedBoard().scale);
+  drag.x = event.clientX;
+  show();
+});
+
+for (const type of ['pointerup', 'pointercancel', 'lostpointercapture']) {
+  canvas.addEventListener(type, (event) => {
+    if (drag?.id === event.pointerId) drag = null;
+  });
+}
+canvas.addEventListener('contextmenu', (event) => event.preventDefault());
 
 function pauseGame() {
   pause(game);
@@ -101,10 +155,28 @@ function openCard(card) {
   card.showModal();
 }
 
+// The brick tells its earlier trips itself. At MAX_TRIPS it does not know the exact number.
+const TRIP_STORIES = [
+  'This is my first trip. No bandages yet.',
+  'I’ve been passed on once.',
+  'I’ve been passed on twice.',
+  `I’ve been passed on ${MAX_TRIPS} times or more.`,
+];
+
+// Shows as many bandage strips on the drawn brick as it has.
+function patch(holder, count) {
+  holder.querySelectorAll('.strip').forEach((strip, index) => {
+    strip.style.display = index < count ? '' : 'none';
+  });
+}
+
 function showNote() {
   // A round that has not started cannot move, so it needs no Resume after reading.
   if (game.status === 'playing') pauseGame();
-  noteText.textContent = note;
+  noteText.textContent = gift.note;
+  const { trips } = gift;
+  patch(revealBrick, trips);
+  revealTrips.textContent = TRIP_STORIES[trips];
   openCard(revealCard);
   show();
 }
@@ -114,6 +186,7 @@ function clearCopyResult() {
   draftError.textContent = copyStatus.textContent = linkBox.value = '';
   draft.removeAttribute('aria-invalid');
   fallback.hidden = true;
+  composeBrick.classList.remove('go');
 }
 
 function showCount() {
@@ -122,6 +195,20 @@ function showCount() {
 
 function openCompose() {
   pauseGame();
+  // In a gift game, a new note rides on the same brick. It gets one new bandage per trip, not per copy.
+  composeTitle.textContent = gift ? 'Send the brick on' : 'Hide a message';
+  traveller.hidden = !gift;
+  if (gift) {
+    const next = forwardTrips(gift.trips);
+    const fresh = next > gift.trips;
+    patch(composeBrick, next);
+    composeBrick.classList.toggle('fresh', fresh);
+    composeBrick.querySelectorAll('.strip').forEach((strip, index) => strip.classList.toggle('new', fresh && index === next - 1));
+    // The first link is trip 1, so the next one is two more than the earlier trips.
+    composeTrips.textContent = fresh
+      ? `Pack my bag: this will be trip ${gift.trips + 2}.`
+      : 'Pack my bag: I’m off again. I have no room for more bandages.';
+  }
   clearCopyResult();
   showCount();
   openCard(composeCard);
@@ -140,20 +227,26 @@ async function copyLink() {
   // The same page, without the current query or fragment. The address bar does not change.
   const url = new URL(location.href);
   url.search = '';
-  url.hash = noteToFragment(checked.note);
+  url.hash = giftToFragment(checked.note, gift ? forwardTrips(gift.trips) : 0);
   const attempt = copyAttempt;
+  const fragment = location.hash;
+  // False when the draft or card is gone. The fragment and the card can change before their events run.
+  const current = () => attempt === copyAttempt && composeCard.open && location.hash === fragment;
   try {
     // One write at a time, so an older link cannot land on the clipboard after a newer one.
-    const send = () => navigator.clipboard.writeText(url.href);
+    const send = () => (current() ? navigator.clipboard.writeText(url.href) : undefined);
     const write = lastWrite ? lastWrite.then(send) : send();
     const settled = write.catch(() => {}).then(() => {
       if (lastWrite === settled) lastWrite = null;
     });
     lastWrite = settled;
     await write;
-    if (attempt === copyAttempt) copyStatus.textContent = 'Link copied. Send it to a friend.';
+    // A skipped write must not report success.
+    if (!current()) return;
+    copyStatus.textContent = gift ? 'Off I go! Paste the link to your friend.' : 'Link copied. Send it to a friend.';
+    if (gift) composeBrick.classList.add('go');
   } catch {
-    if (attempt !== copyAttempt) return;
+    if (!current()) return;
     fallback.hidden = false;
     linkBox.value = url.href;
     linkBox.focus();
@@ -163,19 +256,21 @@ async function copyLink() {
 
 // A first visit and a change of the fragment in the same tab are the same: nothing from before stays.
 function enter() {
-  note = noteFromFragment(location.hash);
-  noteText.textContent = draft.value = '';
+  gift = giftFromFragment(location.hash);
+  noteText.textContent = revealTrips.textContent = composeTrips.textContent = draft.value = '';
   clearCopyResult();
   for (const card of cards) if (card.open) card.close();
-  Object.assign(game, createGame(note === null ? ROWS : 1));
+  Object.assign(game, createGame(gift ? 1 : ROWS));
   releaseInput();
   shownStatus = game.status;
-  noteButton.textContent = note === null ? 'Hide a message' : 'Just read it';
-  if (note !== null) openCard(teaserCard);
+  noteButton.textContent = gift ? 'Just read it' : 'Hide a message';
+  // A brick that has travelled before has a patched seal. The eyes wait for the reveal.
+  seal.classList.toggle('patched', Boolean(gift?.trips));
+  if (gift) openCard(teaserCard);
   show();
 }
 
-noteButton.addEventListener('click', () => (note === null ? openCompose() : showNote()));
+noteButton.addEventListener('click', () => (gift ? showNote() : openCompose()));
 document.getElementById('play').addEventListener('click', () => {
   // A tab switch behind the first card must not ask for Resume before the round starts.
   if (game.resumeTo === 'ready') resume(game);
@@ -229,7 +324,7 @@ for (const button of document.querySelectorAll('nav button, #note-button')) {
   button.addEventListener('contextmenu', (event) => event.preventDefault());
 }
 
-const KEY_SIDES = { ArrowLeft: 'left', ArrowRight: 'right' };
+const KEY_SIDES = { ArrowLeft: 'left', ArrowRight: 'right', KeyA: 'left', KeyD: 'right' };
 const KEY_ACTIONS = { Space: 'serve', KeyP: 'pause', KeyR: 'restart' };
 
 // A held key must not press the button that gets focus when a card closes, for example Serve.
@@ -247,15 +342,16 @@ window.addEventListener('keydown', (event) => {
   const action = KEY_ACTIONS[event.code];
   if (!side && !action) return;
   event.preventDefault();
-  if (side) keys[side] = true;
-  else if (!event.repeat) act(action);
+  // Auto-repeat must not bring back a hold that a card, a pause or a restart released.
+  if (event.repeat) return;
+  if (side) keys.add(event.code);
+  else act(action);
 });
 
 window.addEventListener('keyup', (event) => {
   // Space only serves. Some browsers press a focused button on keyup; Enter still presses it.
   if (event.code === 'Space' && !cards.some((card) => card.open)) event.preventDefault();
-  const side = KEY_SIDES[event.code];
-  if (side) keys[side] = false;
+  keys.delete(event.code);
 });
 
 window.addEventListener('blur', releaseInput);
@@ -287,7 +383,8 @@ function show() {
   draw();
   if (game.status === shownStatus) return;
   shownStatus = game.status;
-  if (note === null) return;
+  if (game.status === 'won' || game.status === 'lost') releaseInput();
+  if (!gift) return;
   if (game.status === 'won') showNote();
   else if (game.status === 'lost') openCard(lostCard);
 }
@@ -305,8 +402,10 @@ function draw() {
   context.lineTo(BOARD.width - 1, BOARD.height);
   context.stroke();
 
-  context.fillStyle = '#ffb347';
-  for (const brick of game.bricks) context.fillRect(brick.x, brick.y, brick.width, brick.height);
+  for (const brick of game.bricks) {
+    context.fillStyle = game.rows === 1 ? GIFT_COLOR : ROW_COLORS[brick.row];
+    context.fillRect(brick.x, brick.y, brick.width, brick.height);
+  }
   if (game.bricks.length === 1) (game.lastBrickMarked ? drawMark : drawFace)(game.bricks[0]);
   else if (game.lastBrickMarked) game.bricks.forEach(drawMark);
   context.fillStyle = '#7fd4ff';
@@ -366,7 +465,9 @@ function frame(now) {
   // A long gap between frames must not make the ball jump.
   const seconds = previous === null ? 0 : Math.min((now - previous) / 1000, 0.05);
   previous = now;
-  update(game, seconds, { left: keys.left || touches.left, right: keys.right || touches.right });
+  // A drag moves the paddle itself, so held keys and buttons wait until it ends.
+  const held = (side) => !drag && (touches[side] || [...keys].some((code) => KEY_SIDES[code] === side));
+  update(game, seconds, { left: held('left'), right: held('right') });
   show();
   requestAnimationFrame(frame);
 }

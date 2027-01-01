@@ -1,7 +1,10 @@
 // The note boundary: what a note may contain and how it travels in the URL fragment. No DOM, no storage.
 export const MAX_NOTE_LENGTH = 48;
+// Earlier trips of the brick. The last value means "this many or more".
+export const MAX_TRIPS = 3;
 
-const PREFIX = '#m1=';
+// "#m1=note" is an old link without earlier trips. "#m2=T:note" carries T earlier trips.
+const PREFIX = /^#(?:m1=|m2=([0-3]):)/;
 // 48 code points of four UTF-8 bytes each, as "%XX".
 const MAX_COMPONENT_LENGTH = MAX_NOTE_LENGTH * 4 * 3;
 // Only the output alphabet of encodeURIComponent, so raw delimiters and extra fields fail.
@@ -23,17 +26,23 @@ export function checkNote(text) {
   return { note };
 }
 
-// The note must have passed checkNote. Chat apps can drop punctuation at the end of a link,
-// so the marks that encodeURIComponent leaves raw are escaped too.
-export function noteToFragment(note) {
-  const escape = (mark) => `%${mark.charCodeAt(0).toString(16).toUpperCase()}`;
-  return PREFIX + encodeURIComponent(note).replace(/[!'()*.~\-_]/g, escape);
+// The trips of the next link when a friend passes the brick on.
+export function forwardTrips(trips) {
+  return Math.min(trips + 1, MAX_TRIPS);
 }
 
-// Returns the note, or null for any other fragment.
-export function noteFromFragment(fragment) {
-  if (!fragment.startsWith(PREFIX)) return null;
-  const component = fragment.slice(PREFIX.length);
+// The note must have passed checkNote. Chat apps can drop punctuation at the end of a link,
+// so the marks that encodeURIComponent leaves raw are escaped too.
+export function giftToFragment(note, trips) {
+  const escape = (mark) => `%${mark.charCodeAt(0).toString(16).toUpperCase()}`;
+  return `#m2=${trips}:` + encodeURIComponent(note).replace(/[!'()*.~\-_]/g, escape);
+}
+
+// Returns { note, trips }, or null for any other fragment. The trip count is not proof of anything.
+export function giftFromFragment(fragment) {
+  const prefix = PREFIX.exec(fragment);
+  if (!prefix) return null;
+  const component = fragment.slice(prefix[0].length);
   if (component.length > MAX_COMPONENT_LENGTH || !COMPONENT.test(component)) return null;
   let text;
   try {
@@ -41,5 +50,6 @@ export function noteFromFragment(fragment) {
   } catch {
     return null;
   }
-  return checkNote(text).note ?? null;
+  const { note } = checkNote(text);
+  return note === undefined ? null : { note, trips: Number(prefix[1] ?? 0) };
 }

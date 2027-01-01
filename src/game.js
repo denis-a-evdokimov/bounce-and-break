@@ -19,7 +19,7 @@ export function createBricks(rows = ROWS) {
   const bricks = [];
   for (let row = 0; row < rows; row++) {
     for (let column = 0; column < columns; column++) {
-      bricks.push({ x: margin + column * (width + gap), y: 48 + row * (height + gap), width, height });
+      bricks.push({ x: margin + column * (width + gap), y: 48 + row * (height + gap), width, height, row });
     }
   }
   return bricks;
@@ -62,6 +62,13 @@ export function resume(game) {
   if (game.status !== 'paused') return;
   game.status = game.resumeTo;
   game.resumeTo = null;
+}
+
+// Moves the paddle by a distance in board units. A dragging finger uses this.
+export function dragPaddle(game, distance) {
+  if (game.status !== 'ready' && game.status !== 'playing') return;
+  movePaddle(game, distance);
+  if (game.status === 'ready') restBall(game);
 }
 
 export function update(game, seconds, input) {

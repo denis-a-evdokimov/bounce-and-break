@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { BALL, BOARD, PADDLE, createBricks, createGame, pause, restart, resume, serve, update } from '../src/game.js';
+import { BALL, BOARD, PADDLE, createBricks, createGame, dragPaddle, pause, restart, resume, serve, update } from '../src/game.js';
 
 const none = {};
 const left = { left: true };
@@ -69,6 +69,34 @@ test('in Ready the paddle stops at both sides and carries the ball', () => {
   assert.equal(game.paddleX, BOARD.width - PADDLE.width / 2);
   assert.equal(game.ball.x, game.paddleX);
   assert.equal(game.ball.vy, 0);
+});
+
+test('each brick knows its row, from the top', () => {
+  assert.deepEqual([...new Set(createBricks().map((item) => item.row))], [0, 1, 2, 3, 4]);
+});
+
+test('a drag moves the paddle, stops at the sides and carries a resting ball without a serve', () => {
+  const game = createGame();
+  dragPaddle(game, 30);
+  assert.deepEqual([game.paddleX, game.ball.x, game.status], [BOARD.width / 2 + 30, BOARD.width / 2 + 30, 'ready']);
+  dragPaddle(game, -1000);
+  assert.equal(game.paddleX, PADDLE.width / 2);
+  dragPaddle(game, 10);
+  assert.equal(game.paddleX, PADDLE.width / 2 + 10);
+  serve(game);
+  const ball = { ...game.ball };
+  dragPaddle(game, 20);
+  assert.deepEqual([game.paddleX, game.ball], [PADDLE.width / 2 + 30, ball]);
+});
+
+test('a drag does nothing in a paused or ended round', () => {
+  const paused = createGame();
+  pause(paused);
+  for (const game of [paused, won(), lost()]) {
+    const before = structuredClone(game);
+    dragPaddle(game, 40);
+    assert.deepEqual(game, before);
+  }
 });
 
 test('Serve starts the ball upward', () => {

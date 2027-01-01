@@ -1,6 +1,29 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { checkNote, noteFromFragment, noteToFragment } from '../src/message.js';
+import { checkNote, forwardTrips, giftFromFragment, giftToFragment } from '../src/message.js';
+
+const noteFromFragment = (fragment) => giftFromFragment(fragment)?.note ?? null;
+const noteToFragment = (note) => giftToFragment(note, 0);
+
+test('an old link has no earlier trips, and a new link keeps 0 to 3 of them', () => {
+  assert.deepEqual(giftFromFragment('#m1=hi'), { note: 'hi', trips: 0 });
+  for (let trips = 0; trips <= 3; trips++) {
+    assert.deepEqual(giftFromFragment(giftToFragment('Hi: 1:2!', trips)), { note: 'Hi: 1:2!', trips });
+  }
+});
+
+test('forwarding adds one trip and stops at 3', () => {
+  assert.deepEqual([0, 1, 2, 3].map(forwardTrips), [1, 2, 3, 3]);
+});
+
+test('a link with a bad trip count or a bad note is rejected whole', () => {
+  const bad = [
+    '#m2=', '#m2=hi', '#m2=1', '#m2=1:', '#m2=:hi', '#m2=4:hi', '#m2=01:hi', '#m2=-1:hi', '#m2=1.0:hi', '#m2= 1:hi',
+    '#m2=١:hi', '#m2=1%3Ahi', '#m2=1:a:b', '#m2=1:hi&x=1', '#m2=1:%zz', '#m2=1:%20', '#m3=1:hi',
+    `#m2=1:${'x'.repeat(49)}`, `#m2=1:${'%20'.repeat(192)}a`,
+  ];
+  for (const fragment of bad) assert.equal(giftFromFragment(fragment), null, fragment);
+});
 
 test('a note of 1 to 48 code points survives the link round trip', () => {
   const notes = ['a', '!', 'x'.repeat(48), '🎉'.repeat(48), 'Привет, мир: 100% 🙂 & #1 = <b>?', 'e\u0301 ❤️ 👍🏽 1️⃣ 🇳🇱'];
@@ -11,7 +34,7 @@ test('a link holds only letters, digits and escapes, so no last character can be
   for (const mark of "!'()*.~-_") {
     const note = `Hi${mark}`;
     const fragment = noteToFragment(note);
-    assert.match(fragment, /^#m1=(?:[A-Za-z0-9]|%[0-9A-F]{2})+$/, note);
+    assert.match(fragment, /^#m2=0:(?:[A-Za-z0-9]|%[0-9A-F]{2})+$/, note);
     assert.equal(noteFromFragment(fragment), note);
   }
 });
@@ -31,7 +54,7 @@ test('empty, long and unwanted text is rejected, not repaired', () => {
 
 test('a bad link gives no note', () => {
   const bad = [
-    '', '#', '#m1=', '#m1=%20', '#m2=hi', '#M1=hi', '#m1=hi&x=1', '#m1=a=b', '#m1=a#b', '#m1=a b', '#m1=é', '#m1=a+/b',
+    '', '#', '#m1=', '#m1=%20', '#M1=hi', '#m1=hi&x=1', '#m1=a=b', '#m1=a#b', '#m1=a b', '#m1=é', '#m1=a+/b',
     '#m1=%', '#m1=%2', '#m1=%zz', '#m1=%C3', '#m1=%C0%AF', '#m1=%ED%A0%80', '#m1=a%0Ab', '#m1=%E2%80%AE',
     `#m1=${'x'.repeat(49)}`,
   ];
